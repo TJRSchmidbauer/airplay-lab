@@ -1,0 +1,25 @@
+name: Generate test media
+on:
+  push:
+    paths:
+      - '.github/workflows/test-media.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  media:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: |
+          mkdir -p media
+          ffmpeg -y -f lavfi -i testsrc2=size=640x360:rate=25 -t 12 -c:v libx264 -pix_fmt yuv420p -movflags +faststart -an media/silent.mp4
+          ffmpeg -y -i media/silent.mp4 -f lavfi -i sine=frequency=440:sample_rate=48000 -af volume=0.05 -t 12 -c:v copy -c:a aac -movflags +faststart media/audio.mp4
+          ffmpeg -y -i media/audio.mp4 -c:v libx264 -pix_fmt yuv420p -g 50 -sc_threshold 0 -c:a aac -hls_time 2 -hls_playlist_type vod -hls_segment_filename 'media/segment%02d.ts' media/test.m3u8
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add media
+          git diff --cached --quiet || git commit -m "Add synthetic AirPlay control videos"
+          git push
